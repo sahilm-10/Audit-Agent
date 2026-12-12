@@ -83,6 +83,12 @@ with tab_invoices:
         options=["ALL", "FLAGGED", "EXTRACTION_FAILED", "APPROVED"],
         index=0,
     )
+    if st.sidebar.button("Clear Audit History", use_container_width=True):
+        import sqlite3
+        with sqlite3.connect(get_db_path()) as conn:
+            conn.execute("DELETE FROM audit_results")
+            conn.commit()
+        st.rerun()
     query_status = None if status_filter == "ALL" else status_filter
     audits = list_audit_results(status_filter=query_status)
 

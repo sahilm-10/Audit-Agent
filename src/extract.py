@@ -76,9 +76,14 @@ def get_llm(temperature: float = 0.0) -> ChatOpenAI | AzureChatOpenAI:
             temperature=temperature,
         )
     if provider == "openai":
-        base_url = os.getenv("OPENAI_BASE_URL") or None
+        api_key = os.getenv("OPENAI_API_KEY", "").strip()
+        base_url = os.getenv("OPENAI_BASE_URL", "").strip() or None
+        # Auto-route Groq keys (gsk_...) to Groq's OpenAI-compatible endpoint
+        if not base_url and api_key.startswith("gsk_"):
+            base_url = "https://api.groq.com/openai/v1"
         return ChatOpenAI(
-            model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
+            model=os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip(),
+            api_key=api_key or None,
             base_url=base_url,
             temperature=temperature,
         )
@@ -170,9 +175,11 @@ def extract_invoice_from_pdf(
             )
 
         try:
+            api_key = os.getenv("OPENAI_API_KEY", "").strip()
+            is_custom_endpoint = bool(os.getenv("OPENAI_BASE_URL", "").strip()) or api_key.startswith("gsk_")
             use_native_structured = (
                 provider == "azure"
-                or (provider == "openai" and not os.getenv("OPENAI_BASE_URL"))
+                or (provider == "openai" and not is_custom_endpoint)
             )
             if use_native_structured:
                 structured_llm = llm.with_structured_output(Invoice)
