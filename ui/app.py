@@ -22,8 +22,8 @@ import streamlit as st
 # Ensure Streamlit Cloud secrets are available as environment variables
 try:
     for _k, _v in st.secrets.items():
-        if isinstance(_v, str) and _k not in os.environ:
-            os.environ[_k] = _v
+        if isinstance(_v, str) and _v.strip():
+            os.environ[_k] = _v.strip()
 except Exception:
     pass
 
@@ -46,6 +46,12 @@ tab_invoices, tab_gl = st.tabs(["Invoice Audit Review", "GL Reconciliation (Part
 with tab_invoices:
     with st.sidebar:
         st.header("Run Audit")
+        _prov = os.getenv("LLM_PROVIDER", "ollama")
+        _mod = os.getenv("OPENAI_MODEL", os.getenv("OLLAMA_MODEL", "qwen2.5:1.5b"))
+        _key = os.getenv("OPENAI_API_KEY", "")
+        _key_hint = f"{_key[:4]}..." if len(_key) >= 4 else "none"
+        _base = os.getenv("OPENAI_BASE_URL", "") or ("https://api.groq.com/openai/v1" if _key.startswith("gsk_") else "default")
+        st.caption(f"LLM: `{_prov}` | `{_mod}` | `{_base}` | key `{_key_hint}`")
         uploaded_pdf = st.file_uploader("Upload Invoice PDF", type=["pdf"])
         if uploaded_pdf is not None and st.button("Audit Uploaded PDF", use_container_width=True):
             upload_dir = Path("data/uploads")

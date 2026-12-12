@@ -77,12 +77,13 @@ def get_llm(temperature: float = 0.0) -> ChatOpenAI | AzureChatOpenAI:
         )
     if provider == "openai":
         api_key = os.getenv("OPENAI_API_KEY", "").strip()
+        model_name = os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip()
         base_url = os.getenv("OPENAI_BASE_URL", "").strip() or None
-        # Auto-route Groq keys (gsk_...) to Groq's OpenAI-compatible endpoint
-        if not base_url and api_key.startswith("gsk_"):
+        # Auto-route Groq keys (gsk_...) or Groq model names to Groq's OpenAI-compatible endpoint
+        if not base_url and (api_key.startswith("gsk_") or model_name.startswith(("llama-", "mixtral-", "gemma"))):
             base_url = "https://api.groq.com/openai/v1"
         return ChatOpenAI(
-            model=os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip(),
+            model=model_name,
             api_key=api_key or None,
             base_url=base_url,
             temperature=temperature,
