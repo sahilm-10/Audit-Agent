@@ -41,7 +41,9 @@ if not get_db_path().exists():
 
 st.title("Invoice & Expense Audit Agent — Review Console")
 
-tab_invoices, tab_gl = st.tabs(["Invoice Audit Review", "GL Reconciliation (Part 2)"])
+tab_invoices, tab_eval, tab_gl = st.tabs(
+    ["Invoice Audit Review", "Evaluation Scorecard (40 Docs)", "GL Reconciliation (Part 2)"]
+)
 
 with tab_invoices:
     with st.sidebar:
@@ -161,6 +163,59 @@ with tab_invoices:
                     update_review_decision(selected["id"], "REJECT", comment)
                     st.warning("Saved decision: REJECT")
                     st.rerun()
+
+with tab_eval:
+    st.subheader("40-Invoice Evaluation Scorecard (vs `data/answers.json`)")
+    answers_path = Path("data/answers.json")
+    if not answers_path.exists():
+        generate_dataset()
+
+    answers = json.loads(answers_path.read_text(encoding="utf-8"))
+    doc_ids = sorted(answers.keys())
+    st.write(f"Found **{len(doc_ids)}** synthetic invoice PDFs ready to evaluate.")
+
+    eval_count = st.slider("Number of invoices to evaluate", min_value=5, max_value=len(doc_ids), value=len(doc_ids), step=5)
+    if st.button("Run Evaluation", type="primary"):
+        selected_docs = doc_ids[:eval_count]
+        predictions: dict[str, set[str]] = {}
+        ground_truth: dict[str, set[str]] = {}
+        total_tool_calls = 0
+        extraction_failures = 0
+
+        progress = st.progress(0.0, text="Starting evaluation...")
+        pdf_dir = Path("data/pdfs")
+        for idx, doc_id in enumerate(selected_docs, start=1):
+            progress.progress(idx / len(selected_docs), text=f"Auditing {doc_id} ({idx}/{len(selected_docs)})...")
+            state = audit_invoice(pdf_dir / doc_id)
+            if state.get("extraction_failed"):
+                extraction_failures += 1
+            total_tool_calls += int(state.get("tool_calls", 0))
+            predictions[doc_id] = {f["flag_type"] for f in state.get("flags", [])}
+            ground_truth[doc_id] = set(answers[doc_id]["planted_flags"])
+
+        progress.empty()
+        per_flag = compute_metrics(predictions, ground_truth, [f.value for f in FlagType])
+        st.session_state["eval_report"] = {
+            "invoices_evaluated": len(selected_docs),
+            "extraction_failures": extraction_failures,
+            "avg_tool_calls": round(total_tool_calls / len(selected_docs), 2),
+            "per_flag": per_flag,
+        }
+        st.success("Evaluation complete! Switch to 'Invoice Audit Review' tab to inspect all audited invoices.")
+
+    if "eval_report" in st.session_state:
+        rep = st.session_state["eval_report"]
+        m1, m2, m3 = st.columns(3)
+        m1.metric("Invoices Evaluated", rep["invoices_evaluated"])
+        m2.metric("Extraction Failures", rep["extraction_failures"])
+        m3.metric("Avg Tool Calls / Invoice", rep["avg_tool_calls"])
+
+        rows = [
+            {"Flag Type": k, **v}
+            for k, v in rep["per_flag"].items()
+        ]
+        st.dataframe(rows, use_container_width=True)
+
 
 with tab_gl:
     st.subheader("General Ledger vs Bank Extract Reconciliation")
