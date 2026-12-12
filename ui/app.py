@@ -16,7 +16,16 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+import os
 import streamlit as st
+
+# Ensure Streamlit Cloud secrets are available as environment variables
+try:
+    for _k, _v in st.secrets.items():
+        if isinstance(_v, str) and _k not in os.environ:
+            os.environ[_k] = _v
+except Exception:
+    pass
 
 from src.extract import read_pdf_text
 from src.generate_data import generate_dataset
@@ -59,7 +68,7 @@ with tab_invoices:
 
     status_filter = st.sidebar.selectbox(
         "Filter by status",
-        options=["FLAGGED", "EXTRACTION_FAILED", "APPROVED", "ALL"],
+        options=["ALL", "FLAGGED", "EXTRACTION_FAILED", "APPROVED"],
         index=0,
     )
     query_status = None if status_filter == "ALL" else status_filter
@@ -67,8 +76,8 @@ with tab_invoices:
 
     if not audits:
         st.info(
-            "No audit records match this filter yet. Run `python -m src.graph` or "
-            "`python -m evals.evaluate` to populate `data/audit.db`."
+            "No audit records match this filter yet. Click **Audit Sample INV-2026-001** "
+            "or upload a PDF in the left sidebar to run an audit."
         )
     else:
         options = {
