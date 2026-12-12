@@ -94,11 +94,25 @@ with tab_invoices:
             pdf_path = Path(selected.get("pdf_path") or "")
             if pdf_path.exists():
                 pdf_bytes = pdf_path.read_bytes()
-                b64_pdf = base64.b64encode(pdf_bytes).decode("utf-8")
-                st.markdown(
-                    f'<iframe src="data:application/pdf;base64,{b64_pdf}" '
-                    f'width="100%" height="620" type="application/pdf"></iframe>',
-                    unsafe_allow_html=True,
+                try:
+                    import pypdfium2 as pdfium
+
+                    pdf_doc = pdfium.PdfDocument(pdf_bytes)
+                    for page_idx in range(len(pdf_doc)):
+                        page = pdf_doc[page_idx]
+                        bitmap = page.render(scale=2.0)
+                        st.image(
+                            bitmap.to_pil(),
+                            caption=f"Page {page_idx + 1}",
+                            use_container_width=True,
+                        )
+                except Exception as exc:
+                    st.warning(f"Could not render PDF preview: {exc}")
+                st.download_button(
+                    "Download PDF",
+                    data=pdf_bytes,
+                    file_name=pdf_path.name,
+                    mime="application/pdf",
                 )
                 with st.expander("Raw Extracted PDF Text"):
                     st.text(read_pdf_text(pdf_path))

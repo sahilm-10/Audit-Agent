@@ -170,7 +170,11 @@ def extract_invoice_from_pdf(
             )
 
         try:
-            if provider in {"openai", "azure"}:
+            use_native_structured = (
+                provider == "azure"
+                or (provider == "openai" and not os.getenv("OPENAI_BASE_URL"))
+            )
+            if use_native_structured:
                 structured_llm = llm.with_structured_output(Invoice)
                 extracted = structured_llm.invoke(
                     [
